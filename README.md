@@ -51,6 +51,14 @@ The UI is organized into:
   - Identity-bound encrypted/signed message exchange
   - Nostr carries messages and files whenever there is no direct link
   - Links in messages are clickable and open in a new tab; only `http(s)` is ever linked
+- **Groups (see `docs/project-rooms.md`)**
+  - Deploy picks a **Group** for the site — the one it went out with last time, preselected —
+    and every member gets each new version the moment it is live
+  - Every older link of the site, torrent or GoFile, shows **⬆ vN** when a newer version is out,
+    from a public pointer signed by the group's owner
+  - Visitors join from a compact **＋ Join** above the site; groups live in Chat above the
+    contacts, as threads of versions and messages — the admin writes to all members, a member
+    to the admin alone
 
 ### 2) Local browser wallet — WebAuthn passkey protected (viem + PasskeyVault + IndexedDB)
 

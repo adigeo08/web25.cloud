@@ -1,19 +1,57 @@
-# Persistent project rooms (schema 1)
+# Groups — persistent project rooms (schema 1)
 
-Deploy has an optional **Project subscriptions** selector. Choose **Create new
-subscribable project** once, then explicitly select that project on subsequent
-folder deployments. Folder names or file similarity never choose an identity.
-The selector shows the persisted room and last successful version. A normal
-deployment does not request a Nostr identity.
+A **group** is the set of people who follow a site. It is what lets one
+deployment reach everybody who cares about the site, and what lets the
+publisher talk to them.
 
-The viewer offers Subscribe only after verifying the `.torrentchain` EVM
-signature and Nostr ownership proof. Unlock a Nostr-enabled wallet to subscribe.
-Project conversations appear separately from trusted contacts in Nostr chat.
-They contain version/date, an Open deployment link (`?orc=<infohash>`), and
-optional magnet/mirror links. Unsubscribe and retry controls are in that
-conversation. Publishers can inspect/remove subscribers and retry failed
-notifications there. Relay acceptance is reported separately from recipient
-receipt; the latter is not asserted.
+## Where it shows
+
+**Deploy.** Step 2 has a **Group** selector: *No group*, *＋ New group*, or one
+of your groups (`name · N members`). The list loads as soon as the wallet is
+unlocked. When a folder is staged, the group that site last went out with is
+picked again (each group remembers the site names deployed to it), so a
+redeploy reaches its members without choosing anything; the line under the
+selector says how many members will get which version. It can still be changed
+before signing; changing it after signing asks for a new signature, because the
+group is part of the signed payload. A new group is named after the site and
+can be renamed from Chat.
+
+**Chat.** A **Groups** section sits above the trusted contacts: the groups you
+run (★, `Admin · N members · vN`) and the groups you joined
+(`Joined / Waiting for the admin / Left · vN`), with unread counts. Opening one
+shows a thread like a conversation:
+
+- every version as a card with **Open** (torrent, plus its GoFile mirror when it
+  had one) and **Copy link**;
+- messages. The **admin writes to every member at once**; a **member writes to
+  the admin alone**. Members never see each other or each other's messages,
+  and only the admin knows who joined;
+- for the admin, **Members**: who joined and when, Remove, Rename, and Resend
+  for version notices that did not go out;
+- for a member, **Leave** / **Rejoin**.
+
+**Viewer.** Above a verified site with a group, the strip shows a compact
+**＋ Join** (then *Pending*, then *✓ Joined*; tapping again leaves, after a
+confirmation). A narrow phone keeps the mark and drops the word. When a newer
+version of the site is out, a **⬆ vN** button opens it — on *any* older link of
+the site, torrent or GoFile, whether or not the visitor joined.
+
+## How every older link learns about the newest version
+
+On each deployment to a group the admin also publishes a public, replaceable
+Nostr event — kind **30078** (NIP-78 application data), tag
+`["d", "web25-project:<roomId>"]`, signed by the group's Nostr owner — with:
+
+```
+{ schema: 1, projectId, roomId, version, infoHash, manifestHash, publishedAt, name, mirrorURL? }
+```
+
+A viewer of any version asks the relays for that pointer (no wallet needed)
+and accepts it only if it is signed by the `ownerNostrPubkey` pinned in the
+EVM-signed manifest it already verified, and names the same project and room.
+The bytes it points at are verified by the normal loader before anything
+renders. The pointer carries nothing that is not public in the deployment
+itself; looking it up does contact the configured Nostr relays.
 
 ## Public identity and signatures
 
@@ -55,7 +93,9 @@ inner rumor kind **24136** and an explicit project inbox handler. They grant no
 DM contact authorization, invitation permission, or WebRTC consent.
 
 Common JSON fields are `type`, `schema: 1`, `projectId`, `roomId`, `requestId`
-(random 32-byte lowercase hex), and `at` (integer milliseconds). Message types:
+(random 32-byte lowercase hex), and `at` (integer milliseconds). The owner may
+add `name` (≤ 80 characters) to acks, updates and posts, so members see the
+group's current name. Message types:
 
 - `web25-project-subscribe` and `web25-project-unsubscribe`: common fields only.
 - `web25-project-ack`: adds `active` and `replyTo` (request ID). Acks must come
@@ -63,6 +103,10 @@ Common JSON fields are `type`, `schema: 1`, `projectId`, `roomId`, `requestId`
 - `web25-project-update`: adds `version`, `infoHash`, `manifestHash`,
   `previousManifestHash`, `publishedAt` (ISO date), and optional `magnetURI` and
   `mirrorURL`. `manifestHash` hashes the complete newly signed manifest.
+- `web25-project-post`: adds `text` (1–2000 characters). From the owner it is
+  fanned out, one gift wrap per active member; from a member it goes to the
+  owner only, and the owner accepts it only from an active member. Threads keep
+  the latest 300 messages.
 
 Unknown fields, malformed identities, unsafe URLs, future timestamps beyond five
 minutes, and messages over 8 KiB are rejected. Owner registries cap subscriptions

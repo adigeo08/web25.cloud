@@ -305,10 +305,17 @@
                         </p>
 
                         <div class="seed-backup-actions">
-                            <button id="seed-backup-download-btn" type="button" class="btn btn-primary seed-backup-download">
-                                ⬇️ Download Recovery Phrase (.txt)
+                            <button
+                                id="seed-backup-download-btn"
+                                type="button"
+                                class="btn seed-backup-action seed-backup-download"
+                                aria-label="Download Recovery Phrase (.txt)"
+                            >
+                                <span aria-hidden="true">⬇️</span> Download .txt
                             </button>
-                            <button id="seed-backup-copy-btn" type="button" class="btn btn-secondary btn-sm">📋 Copy</button>
+                            <button id="seed-backup-copy-btn" type="button" class="btn seed-backup-action" aria-label="Copy the recovery phrase">
+                                <span aria-hidden="true">📋</span> Copy words
+                            </button>
                         </div>
 
                         <p class="seed-backup-note">
@@ -318,8 +325,13 @@
                         </p>
 
                         <div class="seed-backup-confirm">
-                            <button id="seed-backup-confirm-btn" type="button" class="btn btn-primary">
-                                I understand and I've copied/downloaded my seed
+                            <button
+                                id="seed-backup-confirm-btn"
+                                type="button"
+                                class="btn btn-primary"
+                                aria-label="I understand and I've copied/downloaded my seed"
+                            >
+                                ✓ I've saved my recovery phrase
                             </button>
                         </div>
                     </section>
@@ -471,9 +483,27 @@
                                         <p>Your local identity signs the payload; the signed torrent is what goes live.</p>
                                     </div>
                                     <div class="deploy-option">
-                                        <label for="deploy-project">Project subscriptions</label>
-                                        <select id="deploy-project"><option value="">No subscriptions</option><option value="new">Create new subscribable project</option></select>
-                                        <p id="deploy-project-status" role="status"></p>
+                                        <!--
+                                            The site's group. Everyone who joined
+                                            it gets each new version and the
+                                            admin's messages, and every older
+                                            link of the site offers the newest
+                                            one. ProjectRooms.js fills the list
+                                            once the wallet is unlocked and picks
+                                            the group this site was last deployed
+                                            to.
+                                        -->
+                                        <div class="deploy-group">
+                                            <label class="deploy-group-label" for="deploy-project">
+                                                <span class="deploy-group-icon" aria-hidden="true">👥</span>
+                                                <span>Group</span>
+                                            </label>
+                                            <select id="deploy-project" class="deploy-group-select">
+                                                <option value="">No group</option>
+                                                <option value="new">＋ New group</option>
+                                            </select>
+                                        </div>
+                                        <p id="deploy-project-status" class="deploy-option-hint deploy-group-status" role="status"></p>
                                         <label class="deploy-option-label" for="deploy-gofile-mirror">
                                             <input
                                                 type="checkbox"
@@ -728,11 +758,23 @@
                                         <div id="dm-invitations-list" class="dm-invitations-list"></div>
                                     </section>
 
+                                    <!--
+                                        Groups: the sites you run and the sites
+                                        you joined. Written by ProjectRooms.js
+                                        from the wallet-encrypted project store.
+                                    -->
+                                    <section id="dm-groups" class="dm-groups hidden" aria-label="Groups">
+                                        <div class="dm-contacts-head">
+                                            <p class="dm-contacts-title">Groups</p>
+                                            <span id="dm-groups-count" class="dm-contacts-count">0</span>
+                                        </div>
+                                        <div id="project-conversations" class="dm-contacts-list dm-groups-list"></div>
+                                    </section>
+
                                     <div class="dm-contacts-head">
                                         <p class="dm-contacts-title">Trusted contacts</p>
                                         <span id="dm-contacts-count" class="dm-contacts-count">0</span>
                                     </div>
-                                    <section id="project-conversations" aria-label="Project conversations"></section>
                                     <div id="dm-contacts-list" class="dm-contacts-list"></div>
 
                                     <!--
@@ -949,6 +991,92 @@
                                             </svg>
                                         </button>
                                     </div>
+                                </div>
+
+                                <!--
+                                    A group: the site's releases and its
+                                    messages in one thread. The admin writes to
+                                    every member at once; a member writes to the
+                                    admin alone — members never see each other.
+                                -->
+                                <div id="dm-group-active" class="hidden">
+                                    <div class="dm-chat-head">
+                                        <button
+                                            id="dm-group-back"
+                                            type="button"
+                                            class="dm-pane-switch dm-back-to-contacts dm-icon-btn"
+                                            title="Back to chats"
+                                            aria-label="Back to chats"
+                                        >
+                                            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                                                <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                            </svg>
+                                        </button>
+                                        <div class="dm-chat-peer dm-group-peer">
+                                            <span id="dm-group-avatar" class="dm-avatar dm-group-avatar" aria-hidden="true">👥</span>
+                                            <span class="dm-chat-title">
+                                                <span class="dm-peer-line">
+                                                    <span id="dm-group-name" class="dm-peer-label"></span>
+                                                </span>
+                                                <span id="dm-group-meta" class="status-chip status-success"></span>
+                                            </span>
+                                        </div>
+                                        <div class="dm-chat-actions">
+                                            <button
+                                                id="dm-group-members-btn"
+                                                type="button"
+                                                class="dm-head-btn"
+                                                title="Members"
+                                                aria-label="Members"
+                                                aria-expanded="false"
+                                            >
+                                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                                    <path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                                </svg>
+                                                <span class="dm-head-btn-label">Members</span>
+                                            </button>
+                                            <button
+                                                id="dm-group-leave-btn"
+                                                type="button"
+                                                class="dm-head-btn is-danger"
+                                                title="Leave group"
+                                                aria-label="Leave group"
+                                            >
+                                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                                    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                                </svg>
+                                                <span id="dm-group-leave-label" class="dm-head-btn-label">Leave</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="dm-thread">
+                                        <div id="dm-group-members" class="dm-group-members hidden" aria-label="Members"></div>
+                                        <div
+                                            id="dm-group-messages"
+                                            class="channels-messages"
+                                            role="log"
+                                            aria-live="polite"
+                                            aria-label="Group messages"
+                                        ></div>
+                                    </div>
+
+                                    <form id="dm-group-composer" class="dm-composer dm-group-composer">
+                                        <input
+                                            type="text"
+                                            id="dm-group-input"
+                                            placeholder="Write to the group…"
+                                            aria-label="Message"
+                                            autocomplete="off"
+                                            enterkeyhint="send"
+                                            maxlength="2000"
+                                        />
+                                        <button id="dm-group-send" type="submit" class="dm-send-btn" title="Send" aria-label="Send">
+                                            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+                                                <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8Z" fill="currentColor" />
+                                            </svg>
+                                        </button>
+                                    </form>
                                 </div>
                             </div>
                         </div>
@@ -2168,7 +2296,6 @@
                 pushed the buttons off the row.
             -->
             <div class="site-viewer-header">
-                <button id="viewer-project-subscribe" type="button" class="btn btn-secondary btn-sm" hidden>Subscribe</button>
                 <button id="back-to-peerweb" type="button" class="btn btn-secondary btn-sm viewer-back">
                     ← Back
                 </button>
@@ -2182,6 +2309,34 @@
                         put its bandwidth behind bytes nobody has vouched for.
                         Navigation.js writes both halves.
                     -->
+                    <!--
+                        The site's group, when its publisher runs one: Join,
+                        Pending or Joined, as a mark with a one-word label that
+                        a narrow phone drops. Beside it, only when a newer
+                        version of this site is out, the way to it.
+                        ProjectRooms.js writes both.
+                    -->
+                    <button
+                        id="viewer-project-update"
+                        type="button"
+                        class="btn btn-sm viewer-action viewer-update"
+                        hidden
+                    >
+                        <span class="viewer-update-mark" aria-hidden="true">⬆</span>
+                        <span id="viewer-project-update-label" class="viewer-action-label">New</span>
+                    </button>
+                    <button
+                        id="viewer-project-subscribe"
+                        type="button"
+                        class="btn btn-sm viewer-action viewer-group"
+                        data-state="join"
+                        title="Join this site's group"
+                        aria-label="Join this site's group"
+                        hidden
+                    >
+                        <span id="viewer-project-subscribe-mark" class="viewer-group-mark" aria-hidden="true">+</span>
+                        <span id="viewer-project-subscribe-label" class="viewer-action-label">Join</span>
+                    </button>
                     <button
                         id="viewer-reseed"
                         type="button"

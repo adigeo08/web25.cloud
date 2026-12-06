@@ -1,4 +1,4 @@
-import { ProjectService } from '../../channels/ProjectService.js';
+import { ProjectService, queryNostrEvents } from '../../channels/ProjectService.js';
 import { mountProjectRooms } from '../../ui/ProjectRooms.js';
 // @ts-check
 
@@ -199,16 +199,42 @@ export function setupChannels({ signer: providedSigner = null, pool = null } = {
         onError: (error) => this.log(`Nostr Direct Messenger: ${error.message}`)
     });
     this.channelsService.setNostrFallback(this.nostrDmSession.createFallback());
-    this.projectService = new ProjectService({ signer,
+    this.projectService = new ProjectService({
+        signer,
         send: async (peer, kind, content) => {
             await this.nostrDmSession.start();
             return this.nostrDmSession.sendGiftWrapped(peer, kind, content);
-        } });
-    this.nostrDmSession.onProjectMessage = (content, sender) => this.projectService.receive(content, sender);
-    mountProjectRooms(this.projectService, this.nostrDmSession, error => {
-        this.log(`Project rooms: ${error.message}`);
-        this.toast?.warning?.(error.message, 'Project rooms');
+        },
+        // The public "latest version" pointer: written by the admin on every
+        // deployment, read by anybody viewing any version of the site.
+        publishPublic: async (event) => {
+            await this.nostrPool.connect();
+            const result = await this.nostrPool.publish(event);
+            if (result.accepted.length === 0) throw new Error('No Nostr relay accepted the version pointer.');
+            return result;
+        },
+        queryPublic: async (filters) => {
+            await this.nostrPool.connect();
+            return queryNostrEvents(this.nostrPool, filters);
+        }
     });
+    this.nostrDmSession.onProjectMessage = (content, sender) => this.projectService.receive(content, sender);
+    this.projectRoomsUi = mountProjectRooms(
+        this.projectService,
+        this.nostrDmSession,
+        (error) => {
+            this.log(`Groups: ${error.message}`);
+            this.toast?.warning?.(error.message, 'Groups');
+        },
+        {
+            open: (address) => void this.loadSite(address),
+            // The group is part of what gets signed: choosing another one
+            // after signing means signing again.
+            onGroupChange: () => {
+                if (this.lastSignature) this.invalidateSignedState('Group changed — sign again');
+            }
+        }
+    );
 
     // Presence and intent are a separate layer on purpose: seeing somebody
     // online never starts a handshake, and no SDP exists until both sides ask.
@@ -2185,6 +2211,8 @@ export function hideDirectMessageProgress() {
 export function refreshDeployUiState() {
     const hasFiles = Boolean(this.pendingDeployFiles && this.pendingDeployFiles.length > 0);
     const hasSignature = Boolean(this.lastSignature && this.lastSignedPublish);
+    // A redeploy of a site goes to the group it went out with last time.
+    if (hasFiles && !hasSignature) this.projectRoomsUi?.suggest?.(this.generateTorrentName(this.pendingDeployFiles));
     setPublishButtonsState({ canSign: hasFiles, canDeploy: hasFiles && hasSignature });
     updateDeployWizard({
         hasFiles,
@@ -2305,13 +2333,11 @@ export async function signStagedPayload() {
     const project = projectChoice ? await this.projectService.prepare(
         projectChoice === 'new' ? null : projectChoice, identity.address,
         this.generateTorrentName(this.pendingDeployFiles)) : null;
-    const projectStatus = document.getElementById('deploy-project-status');
-    if (projectStatus) projectStatus.textContent = project ? `${project.roomId} · staged version ${project.version}` : '';
     if (projectChoice === 'new') {
-        const select = document.getElementById('deploy-project');
-        select.add(new Option(project.roomId, project.id));
-        select.value = project.id;
+        this.projectRoomsUi?.created(project, this.generateTorrentName(this.pendingDeployFiles));
     }
+    const projectStatus = document.getElementById('deploy-project-status');
+    if (projectStatus && project) projectStatus.textContent = `Signed as version ${project.version} of the group.`;
     const chainArtifact = await createTorrentChainArtifact({
         project,
         inMemoryFiles,
@@ -2609,9 +2635,15 @@ export async function deploySignedArtifact() {
             try {
                 const delivery = await this.projectService.published(manifest, this.lastPublishCandidate.hash,
                     this.lastDeployResult?.mirror ? this.lastDeployResult.url : null);
+                const version = manifest.payload.project.version;
+                const sent = delivery.filter((state) => state === 'relay-accepted').length;
                 const status = document.getElementById('deploy-project-status');
-                if (status) status.textContent = `${manifest.payload.project.roomId} · v${manifest.payload.project.version} · ${delivery.join(', ') || 'No active subscribers'}. Relay acceptance does not prove recipient delivery.`;
-                if (delivery.includes('failed')) this.toast?.warning?.('Deployment succeeded. Retry failed subscriber notifications in project conversations.', 'Notification failure');
+                if (status) {
+                    status.textContent = delivery.length
+                        ? `v${version} sent to ${sent} of ${delivery.length} member${delivery.length === 1 ? '' : 's'}. Older links now offer it too.`
+                        : `v${version} is live. Older links now offer it; nobody has joined the group yet.`;
+                }
+                if (delivery.includes('failed')) this.toast?.warning?.('Deployment succeeded. Some members were not notified — resend from the group in Chat.', 'Groups');
                 this.log(`Project notification relay state: ${JSON.stringify(delivery)}. Relay acceptance does not prove recipient delivery.`);
             } catch (error) {
                 this.log(`Deployment succeeded; project notifications need attention: ${error.message}`);
@@ -2696,8 +2728,8 @@ async function runSignedDeployment() {
 export function resetDeployPipeline() {
     const projectChoice = document.getElementById('deploy-project');
     if (projectChoice) projectChoice.value = '';
-    const projectStatus = document.getElementById('deploy-project-status');
-    if (projectStatus) projectStatus.textContent = '';
+    // The next files staged pick their group afresh.
+    this.projectRoomsUi?.suggest?.('');
     this.pendingDeployFiles = null;
     this.lastPublishCandidate = null;
     this.lastSignature = null;
