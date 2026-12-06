@@ -1994,18 +1994,28 @@ input[type='checkbox'] {
     color: #eeb95e;
 }
 
+/* Download and Copy are the same kind of act on the same words, so they are
+   one pair of equal buttons, side by side even on a phone, in the screen's
+   amber rather than the blue that belongs to the step that moves you on. */
 .seed-backup-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
 }
 
-.seed-backup-download {
-    width: 100%;
-    justify-content: center;
-    padding: 0.9rem 1.25rem;
-    font-size: 1rem;
+.seed-backup-action {
+    min-height: 46px;
+    padding: 0.7rem 0.9rem;
+    border-color: rgba(229, 165, 60, 0.45);
+    background: rgba(229, 165, 60, 0.1);
+    color: #f2dcae;
+    font-size: 0.92rem;
+}
+
+.seed-backup-action:hover {
+    border-color: rgba(229, 165, 60, 0.7);
+    background: rgba(229, 165, 60, 0.18);
+    color: #fff1d6;
 }
 
 .seed-backup-note {
@@ -2021,6 +2031,15 @@ input[type='checkbox'] {
 .seed-backup-confirm {
     display: flex;
     justify-content: flex-end;
+    padding-top: 0.25rem;
+    border-top: 1px solid rgba(229, 165, 60, 0.18);
+}
+
+.seed-backup-confirm .btn {
+    min-height: 46px;
+    min-width: 260px;
+    margin-top: 0.75rem;
+    font-size: 0.95rem;
 }
 
 .seed-backup-interrupted {
@@ -2050,10 +2069,45 @@ input[type='checkbox'] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .seed-backup-action {
+        padding: 0.65rem 0.5rem;
+        font-size: 0.88rem;
+    }
+
     .seed-backup-confirm .btn {
         width: 100%;
-        justify-content: center;
-        white-space: normal;
+        min-width: 0;
+    }
+}
+
+/* The narrowest phones: words stay on one line and the pair stays a pair. */
+@media (max-width: 380px) {
+    .seed-backup {
+        padding: 0.95rem;
+    }
+
+    .seed-backup-words {
+        gap: 0.4rem;
+    }
+
+    .seed-backup-words li {
+        padding: 0.5rem 0.55rem;
+        font-size: 0.86rem;
+    }
+
+    .seed-backup-words li::before {
+        min-width: 1.4em;
+        margin-right: 0.2rem;
+    }
+
+    .seed-backup-actions {
+        gap: 0.45rem;
+    }
+
+    .seed-backup-action {
+        gap: 0.3rem;
+        padding: 0.6rem 0.35rem;
+        font-size: 0.82rem;
     }
 }
 
@@ -5771,6 +5825,12 @@ li[data-state='active'] .dm-connect-text small {
     .viewer-verified {
         font-size: 0.82rem;
     }
+
+    .viewer-group-mark {
+        width: 1rem;
+        height: 1rem;
+        font-size: 0.72rem;
+    }
 }
 
 /* Narrower still: the bin says "delete" on its own, and the room goes to the
@@ -8301,4 +8361,463 @@ select,
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* ── Groups ──────────────────────────────────────────────────────────────
+   The people who follow a site. Deploy picks the group, Chat lists them
+   above the contacts and opens each as a thread, and the viewer strip carries
+   Join and the way to a newer version. Same chips, bubbles and hairlines as
+   the messenger they live in. */
+
+/* Deploy: one row — the label, then the choice. */
+.deploy-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.deploy-group-label {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 550;
+}
+
+.deploy-group-select {
+    min-width: 0;
+    flex: 1 1 auto;
+    height: 38px;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%238b95a7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+            no-repeat right 0.7rem center,
+        var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.88rem;
+    appearance: none;
+    cursor: pointer;
+}
+
+.deploy-group-select:focus {
+    border-color: var(--accent-line);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.deploy-group-status {
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.deploy-group-status:empty {
+    display: none;
+}
+
+.deploy-group:has(+ .deploy-group-status:empty) {
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Chat: the list. */
+.dm-groups.hidden {
+    display: none !important;
+}
+
+.dm-groups-list {
+    margin-bottom: 0.35rem;
+}
+
+.dm-group-row .dm-contact-avatar {
+    position: relative;
+}
+
+/* Admin or member, as the mark where a contact's presence dot would be. */
+.dm-group-mark {
+    position: absolute;
+    right: -3px;
+    bottom: -2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--dm-panel, var(--surface));
+    border-radius: 50%;
+    background: var(--surface-3);
+    color: #eeb95e;
+    font-size: 0.6rem;
+    line-height: 1;
+}
+
+/* Chat: one group — the same pane as a conversation. */
+#dm-group-messages::before {
+    content: '🔒 End-to-end encrypted. Members never see each other — only the admin knows who joined.';
+}
+
+#dm-group-active {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+}
+
+#dm-group-active.hidden {
+    display: none !important;
+}
+
+.dm-group-peer {
+    cursor: default;
+}
+
+.dm-head-btn.hidden {
+    display: none !important;
+}
+
+.dm-group-members {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 3;
+    display: flex;
+    max-height: 60%;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0.75rem 0.75rem;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--dm-line, var(--border));
+    background: var(--dm-head, var(--surface));
+    box-shadow: var(--shadow);
+}
+
+.dm-group-members.hidden {
+    display: none !important;
+}
+
+.dm-group-members-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding-bottom: 0.45rem;
+}
+
+.dm-group-members-head strong {
+    margin-right: auto;
+    font-size: 0.86rem;
+}
+
+.dm-group-members-empty {
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.dm-group-member {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0.25rem;
+    border-radius: var(--r-sm);
+}
+
+.dm-group-member:hover {
+    background: var(--surface-2);
+}
+
+.dm-group-member .dm-avatar {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    font-size: 0.7rem;
+}
+
+.dm-group-member-name {
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dm-group-member-since {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.dm-group-member .dm-contact-action {
+    opacity: 1;
+}
+
+/* Who wrote it, on an incoming bubble in the admin's view. */
+.dm-group-author {
+    margin-bottom: 0.1rem;
+    color: #8fb0ff;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.dm-group-inline-btn {
+    margin-left: 0.35rem;
+    vertical-align: middle;
+}
+
+/* A release: a card in the thread, not a bubble — nobody said it, it happened. */
+.dm-group-release {
+    align-self: center;
+    width: min(100%, 26rem);
+    margin: 0.7rem 0;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--accent-line);
+    border-radius: var(--r);
+    background: linear-gradient(180deg, rgba(76, 125, 255, 0.12), rgba(76, 125, 255, 0.04)), var(--surface);
+    box-shadow: var(--shadow-sm);
+}
+
+.dm-group-release-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.86rem;
+}
+
+.dm-group-release-tag {
+    padding: 0.08rem 0.45rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.dm-group-release-head time {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.dm-group-release-meta {
+    margin: 0.3rem 0 0.55rem;
+    color: var(--text-dim);
+    font-size: 0.76rem;
+}
+
+.dm-group-release-actions {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.dm-group-release-actions .btn {
+    flex: 1 1 0;
+}
+
+#dm-group-input {
+    min-width: 0;
+    flex: 1 1 auto;
+    height: 44px;
+    padding: 0 1.1rem;
+    border: 1px solid transparent;
+    border-radius: 22px;
+    background: var(--surface-3);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+#dm-group-input:focus {
+    border-color: var(--accent-line);
+    outline: none;
+}
+
+#dm-group-input:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.dm-composer:has(#dm-group-input:placeholder-shown) .dm-send-btn {
+    opacity: 0.5;
+    box-shadow: none;
+}
+
+/* Viewer strip: Join / Pending / Joined, and the newer version.
+   A round mark and one word, the same height as Reseed beside it; a narrow
+   phone keeps the mark and drops the word. */
+.viewer-group {
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+    color: #b9ccff;
+}
+
+.viewer-group:hover {
+    border-color: var(--accent);
+    background: rgba(76, 125, 255, 0.22);
+    color: #fff;
+}
+
+.viewer-group-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.viewer-group[data-state='pending'] {
+    border-color: rgba(229, 165, 60, 0.4);
+    background: var(--warn-soft);
+    color: #eeb95e;
+}
+
+.viewer-group[data-state='pending'] .viewer-group-mark {
+    background: var(--warn);
+    color: #1b1406;
+}
+
+.viewer-group[data-state='joined'] {
+    border-color: rgba(52, 199, 123, 0.4);
+    background: var(--ok-soft);
+    color: #6ee0a6;
+}
+
+.viewer-group[data-state='joined'] .viewer-group-mark {
+    background: var(--ok);
+    color: #06210f;
+}
+
+.viewer-update {
+    border-color: transparent;
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 6px 16px -8px rgba(76, 125, 255, 0.9);
+}
+
+.viewer-update:hover {
+    background: var(--accent-hi);
+}
+
+.viewer-update-mark {
+    font-weight: 700;
+    line-height: 1;
+}
+
+.viewer-action[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 374px) {
+    #viewer-project-subscribe .viewer-action-label {
+        display: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .deploy-group {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.45rem;
+    }
+
+    .deploy-group-select {
+        height: 44px;
+        font-size: 16px;
+    }
+}
+
+/* A group on a phone behaves as a conversation does: the whole screen, with
+   the arrow back to the list. */
+@media (max-width: 860px) {
+    .dm-layout:has(#dm-group-active:not(.hidden)) .dm-main {
+        display: flex;
+    }
+
+    .dm-layout:has(#dm-group-active:not(.hidden)):not(.dm-show-contacts) .dm-contacts {
+        display: none;
+    }
+
+    .dm-layout:has(#dm-group-active:not(.hidden)).dm-show-contacts .dm-main {
+        display: none;
+    }
+
+    .dm-layout:has(#dm-group-active:not(.hidden)) #dm-group-back {
+        display: inline-flex;
+    }
+
+    #tab-channels.active:has(#dm-group-active:not(.hidden)):not(:has(.dm-show-contacts)) {
+        animation: none;
+    }
+
+    #tab-channels .quick-upload.dm-app:has(#dm-group-active:not(.hidden)):not(:has(.dm-show-contacts)) {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    #tab-channels .quick-upload.dm-app:has(#dm-group-active:not(.hidden)):not(:has(.dm-show-contacts)) .dm-layout {
+        height: 100%;
+    }
+
+    #dm-group-input {
+        font-size: 16px;
+    }
+
+    .dm-group-member-since {
+        display: none;
+    }
+}
+
+/* Deploy on a phone: every action a full row of the same height, instead of
+   three buttons of three widths stacked ragged. On the result, Open and Copy
+   are the pair you came for; the rest take a row each under them. */
+@media (max-width: 560px) {
+    .deploy-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
+    }
+
+    .deploy-actions .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .result-hero .result-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    .result-hero .result-actions .btn {
+        width: 100%;
+        min-height: 44px;
+        padding-inline: 0.5rem;
+    }
+
+    .result-hero .result-actions > :nth-child(n + 3) {
+        grid-column: 1 / -1;
+    }
 }

@@ -14,7 +14,7 @@ import { bindCopyButton, copyToClipboard } from '../ClipboardButton.js';
 import { NOSTR_CONFIG } from '../../config/nostr.config.js';
 import { paintAvatar } from './Avatar.js';
 
-const DM_STEPS = ['dm-empty', 'dm-chat-active'];
+const DM_STEPS = ['dm-empty', 'dm-chat-active', 'dm-group-active'];
 
 /**
  * The one connection indicator.
@@ -98,7 +98,7 @@ export function showDmStep(step) {
 
     // A conversation that has just opened is what the person asked to see, so
     // on a phone it gets the screen. With none open a phone shows the list.
-    if (step === 'dm-chat-active') showDmPane('conversation');
+    if (step === 'dm-chat-active' || step === 'dm-group-active') showDmPane('conversation');
 }
 
 /** @returns {HTMLDialogElement|null} */

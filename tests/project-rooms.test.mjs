@@ -413,3 +413,118 @@ test('newest-first offline relay replay queues gaps and releases only hash-linke
     assert.equal(await bob.receive(update(4, 'f', '4'), a.owner), false, 'unlinked next version rejected');
     assert.equal(await bob.receive(update(100, '3', '4'), a.owner), false, 'gap storage is bounded');
 });
+
+test('groups: admin broadcasts, members reply to the admin alone, names travel, redeploys find their group', async () => {
+    const { parseProjectPointer, PROJECT_POINTER_KIND, projectPointerTag } = await import(
+        '../src/channels/ProjectService.js'
+    );
+    const a = identity(1),
+        b = identity(2),
+        c = identity(3),
+        mallory = identity(4);
+    const messages = [];
+    const published = [];
+    const service = (signer) =>
+        new ProjectService({
+            signer,
+            store: memory(signer.owner),
+            verifyManifest,
+            send: async (peer, kind, content) => messages.push({ sender: signer.owner, peer, kind, content }),
+            publishPublic: async (event) => published.push(event),
+            queryPublic: async () => published
+        });
+    const alice = service(a),
+        bob = service(b),
+        carol = service(c);
+    const deliver = async () => {
+        for (const m of messages.splice(0)) {
+            const target = { [a.owner]: alice, [b.owner]: bob, [c.owner]: carol }[m.peer];
+            await target?.receive(m.content, m.sender);
+        }
+    };
+
+    const p1 = await alice.prepare(null, a.publisher, 'portfolio');
+    const m1 = (await artifact(a, p1)).manifest;
+    await alice.published(m1, '1'.repeat(40));
+    assert.deepEqual((await alice.inspect()).owned[p1.id].sites, ['portfolio'], 'the site is remembered');
+
+    // The version pointer is public, replaceable and signed by the Nostr owner.
+    assert.equal(published.length, 1);
+    assert.equal(published[0].kind, PROJECT_POINTER_KIND);
+    assert.deepEqual(published[0].tags, [['d', projectPointerTag(p1.roomId)]]);
+    assert.equal(nostrCore.verifyEvent(published[0]), true);
+    assert.equal((await bob.latest(m1)).version, 1, 'a visitor without a wallet store can read it');
+
+    await bob.follow(m1, true);
+    await carol.follow(m1, true);
+    await deliver(); // subscribe requests
+    await deliver(); // acks
+    assert.equal((await bob.inspect()).followed[p1.id].name, 'portfolio', 'the group name arrives with the ack');
+
+    // Admin → every member.
+    const sent = await alice.post(p1.id, 'v2 is coming tomorrow');
+    assert.deepEqual(sent, { sent: 2, failed: 0, recipients: 2 });
+    assert.deepEqual(
+        messages.map((m) => m.peer).sort(),
+        [b.owner, c.owner].sort(),
+        'one private wrap per member'
+    );
+    await deliver();
+    const bobView = (await bob.inspect()).followed[p1.id];
+    assert.equal(bobView.posts.at(-1).text, 'v2 is coming tomorrow');
+    assert.equal(bobView.unread, 1);
+    await bob.markRead(p1.id);
+    assert.equal((await bob.inspect()).followed[p1.id].unread, 0);
+
+    // Member → the admin alone; Carol never sees Bob.
+    await bob.post(p1.id, 'Mobile menu is broken');
+    assert.deepEqual(
+        messages.map((m) => m.peer),
+        [a.owner]
+    );
+    await deliver();
+    const aliceView = (await alice.inspect()).owned[p1.id];
+    assert.equal(aliceView.posts.at(-1).from, b.owner);
+    assert.equal(aliceView.posts.at(-1).text, 'Mobile menu is broken');
+    assert.equal((await carol.inspect()).followed[p1.id].posts.length, 1, 'members never see each other');
+
+    // Strangers and impostors are not heard.
+    const stranger = service(mallory);
+    await stranger.follow(m1, true);
+    messages.splice(0); // the request is never answered here
+    const fakePost = JSON.stringify({ ...bob.message('post', p1, { text: 'spam' }) });
+    assert.equal(await alice.receive(fakePost, mallory.owner), false, 'non-members cannot write to the admin');
+    assert.equal(await bob.receive(fakePost, mallory.owner), false, 'only the admin writes to members');
+    assert.throws(() => parseProjectMessage(JSON.stringify({ ...bob.message('post', p1, { text: '' }) })));
+    assert.throws(() => parseProjectMessage(JSON.stringify({ ...bob.message('post', p1, { text: 'x'.repeat(2001) }) })));
+
+    // A redeploy of the same group bumps the pointer for every older link.
+    await alice.rename(p1.id, 'Portfolio');
+    const p2 = await alice.prepare(p1.id, a.publisher, 'portfolio');
+    await alice.published((await artifact(a, p2)).manifest, '2'.repeat(40));
+    const newest = await bob.latest(m1);
+    assert.equal(newest.version, 2);
+    assert.equal(newest.infoHash, '2'.repeat(40));
+    assert.equal(newest.name, 'Portfolio');
+    await deliver();
+    assert.equal((await bob.inspect()).followed[p1.id].name, 'Portfolio', 'renames reach members');
+
+    // Pointers from anybody but the owner, or for another room, are ignored.
+    const forged = await mallory.nostrSignEvent({ ...published.at(-1), pubkey: undefined, id: undefined, sig: undefined });
+    assert.equal(parseProjectPointer(forged, p1), null);
+    const elsewhere = { ...published.at(-1), tags: [['d', projectPointerTag('prj-' + '0'.repeat(32))]] };
+    assert.equal(parseProjectPointer(elsewhere, p1), null);
+
+    // Leaving: no more messages, and a left group can be dropped from the list.
+    await bob.follow(m1, false);
+    await deliver();
+    await deliver();
+    messages.splice(0);
+    await alice.post(p1.id, 'only carol now');
+    assert.deepEqual(
+        messages.map((m) => m.peer),
+        [c.owner]
+    );
+    await bob.forget(p1.id);
+    assert.equal((await bob.inspect()).followed[p1.id], undefined);
+});
